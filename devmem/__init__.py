@@ -80,6 +80,13 @@ class DevMemBuffer:
     def __str__(self):
         return self.hexdump()
 
+    def tobinary(self):
+        d = self.data
+        for word in d:
+            packed = struct.pack('I',(word))
+            sys.stdout.write(packed)
+        return
+
 
 class DevMem:
     """Class to read and write data aligned to word boundaries of /dev/mem"""
@@ -214,6 +221,9 @@ def main():
     parser.add_option("-d", action="store_true", dest="debug",
             help="provide debugging information")
 
+    parser.add_option("-b", "--binary", action="store_true", dest="binary",
+            help="convert to binary to stdout")
+
     (options, args) = parser.parse_args()
 
     # Check for sane arguments
@@ -235,6 +245,16 @@ def main():
                                and options.word_size != 4):
         parser.print_help()
         print("\nError: Invalid word size specified")
+        return -1
+    
+    if options.binary and options.write is not None:
+        parser.print_help()
+        print("\nError: Both write and binary are specified")
+        return -1
+    
+    if options.binary and options.read is None:
+        parser.print_help()
+        print("\nError: Specify read option")
         return -1
 
     # Only support writing one word at a time, force this
@@ -265,7 +285,10 @@ def main():
             print("Value after write:\t{0}".format(
                   mem.read(0x0, options.num).hexdump(options.word_size)))
     else:
-        print(mem.read(0x0, options.num).hexdump(options.word_size))
+        if options.binary:
+            mem.read(0x0, options.num).tobinary()
+        else:
+            print(mem.read(0x0, options.num).hexdump(options.word_size))
 
 
 if __name__ ==  '__main__':
