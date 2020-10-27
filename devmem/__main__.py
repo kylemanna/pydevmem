@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 
+# TODO delete when dropping Python 2 support
+from __future__ import print_function
+
 import argparse
 import os
 import sys
@@ -13,14 +16,12 @@ from . import DevMem
 # * https://bugs.python.org/issue22240
 # pip workaround:
 # * https://github.com/pypa/pip/blob/08c99b6e00135ca8df2e98db58aa0b701b971c64/src/pip/_internal/utils/misc.py#L124-L134
-def get_prog() -> str:
+def get_prog():
     """Determine the program name if invoked directly or as a module"""
 
-    name = (
-        sys.argv[0]
-        if globals().get("__spec__") is None
-        else __spec__.name.partition(".")[0]
-    )
+    spec = globals().get("__spec__")
+    name = sys.argv[0] if spec is None else spec.name.partition(".")[0]
+
     try:
         prog = os.path.basename(sys.argv[0])
         if prog in ("__main__.py", "-c"):
@@ -33,7 +34,7 @@ def get_prog() -> str:
     return name
 
 
-def main() -> int:
+def main():
     """Main function with useful demo application"""
 
     parser = argparse.ArgumentParser(prog=get_prog())
@@ -88,6 +89,13 @@ def main() -> int:
         "-d", "--debug", action="store_true", help="provide debugging information"
     )
 
+    parser.add_argument(
+        "-b",
+        "--binary",
+        action="store_true",
+        help="output data as a binary stream",
+    )
+
     args = parser.parse_args()
 
     # Check for sane arguments
@@ -105,15 +113,21 @@ def main() -> int:
     addr = args.write[0] if args.write else args.read
 
     # Create the Dev Mem object that does the magic
-    mem = DevMem(addr, length=args.num, filename=args.mmap, debug=args.debug)
+    mem = DevMem(
+        addr, length=args.num, filename=args.mmap, debug=args.debug, word=args.word_size
+    )
+
+    bytes_per_row = 16
+    words_per_row = int(bytes_per_row / args.word_size)
 
     # Perform the actual read or write
     if args.write is not None:
         if args.verbose:
             print(
                 "Value before write:\t{0}".format(
-                    mem.read(0x0, args.num).hexdump(args.word_size)
-                )
+                    mem.read(0x0, args.num).hexdump(words_per_row)
+                ),
+                file=sys.stderr,
             )
 
         mem.write(0x0, [args.write[1]])
@@ -121,11 +135,22 @@ def main() -> int:
         if args.verbose:
             print(
                 "Value after write:\t{0}".format(
-                    mem.read(0x0, args.num).hexdump(args.word_size)
-                )
+                    mem.read(0x0, args.num).hexdump(words_per_row)
+                ),
+                file=sys.stderr,
             )
+
+    elif args.binary:
+        buf = mem.read(0x0, args.num)
+
+        # TODO Delete when dropping Python2 support
+        if sys.version_info.major == 2:
+            sys.stdout.write(buf.data)
+        else:
+            sys.stdout.buffer.write(buf.data)
+
     else:
-        print(mem.read(0x0, args.num).hexdump(args.word_size))
+        print(mem.read(0x0, args.num).hexdump(words_per_row))
 
 
 if __name__ == "__main__":
