@@ -17,7 +17,6 @@ setup(
     author_email="kyle@kylemanna.com",
     license="MIT",
     classifiers=[
-        "License :: OSI Approved :: MIT License",
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.8",
     ],
